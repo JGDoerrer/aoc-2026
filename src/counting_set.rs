@@ -74,3 +74,16 @@ where
         set
     }
 }
+
+pub trait Countable<T> {
+    fn counts(self) -> CountingSet<T>;
+}
+
+impl<T, U: IntoIterator<Item = T>> Countable<T> for U
+where
+    T: Hash + Eq,
+{
+    fn counts(self) -> CountingSet<T> {
+        self.into_iter().collect()
+    }
+}
