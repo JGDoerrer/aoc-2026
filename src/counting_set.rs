@@ -23,6 +23,16 @@ where
         }
     }
 
+    pub fn remove_count(&mut self, t: T, count: usize) {
+        if let Some(c) = self.0.get_mut(&t) {
+            *c -= count.min(*c);
+
+            if *c == 0 {
+                self.0.remove(&t);
+            }
+        }
+    }
+
     pub fn contains(&self, t: &T) -> bool {
         self.0.contains_key(t)
     }
@@ -34,6 +44,10 @@ where
     pub fn is_empty(&self) -> bool {
         self.0.is_empty()
     }
+
+    pub fn iter(&self) -> <&Self as IntoIterator>::IntoIter {
+        self.into_iter()
+    }
 }
 
 impl<T> IntoIterator for CountingSet<T> {
@@ -42,6 +56,15 @@ impl<T> IntoIterator for CountingSet<T> {
 
     fn into_iter(self) -> Self::IntoIter {
         self.0.into_iter()
+    }
+}
+
+impl<'a, T> IntoIterator for &'a CountingSet<T> {
+    type Item = (&'a T, &'a usize);
+    type IntoIter = <&'a HashMap<T, usize> as IntoIterator>::IntoIter;
+
+    fn into_iter(self) -> Self::IntoIter {
+        self.0.iter()
     }
 }
 
