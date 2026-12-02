@@ -28,7 +28,7 @@ pub fn part_one(input: &str) -> Option<u64> {
 }
 
 pub fn part_two(input: &str) -> Option<u64> {
-    let mut counts = input
+    let counts = input
         .trim()
         .chars()
         .map(|c| match c {
@@ -43,31 +43,19 @@ pub fn part_two(input: &str) -> Option<u64> {
         .counts();
 
     let mut dist = 0;
-    let mut current = 0;
-    while !counts.is_empty() {
-        let mut best = 0;
-        let mut best_dist = 0;
+    let mut last = 0;
 
-        for (a, _) in counts.iter() {
-            let dist = if *a > current {
-                *a - current
-            } else {
-                6 + *a - current
-            };
+    for i in [0, 5, 4, 3, 2, 1] {
+        let count = counts.get_count(&i);
 
-            if dist > best_dist {
-                best_dist = dist;
-                best = *a;
-            }
+        dist += count * 6;
+        if last != i {
+            dist -= if last == 0 { 6 } else { last } - i;
         }
-
-        counts.remove_count(best, 1);
-
-        current = best;
-        dist += best_dist
+        last = i;
     }
 
-    Some(dist)
+    Some(dist as u64)
 }
 
 #[cfg(test)]
