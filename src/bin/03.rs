@@ -10,15 +10,13 @@ pub fn part_one(input: &str) -> Option<u64> {
     })?;
 
     let mut squares = 0;
-    for side_length in 1..=grid.width() {
-        for x in 0..=grid.width() - side_length {
-            for y in 0..=grid.height() - side_length {
-                if grid.get((x, y)).is_some_and(|v| *v)
-                    && grid.get((x + side_length, y)).is_some_and(|v| *v)
-                    && grid.get((x, y + side_length)).is_some_and(|v| *v)
-                    && grid
-                        .get((x + side_length, y + side_length))
-                        .is_some_and(|v| *v)
+    for side_length in 1..grid.width() {
+        for x in 0..grid.width() - side_length {
+            for y in 0..grid.height() - side_length {
+                if *grid.get((x, y)).unwrap()
+                    && *grid.get((x + side_length, y)).unwrap()
+                    && *grid.get((x, y + side_length)).unwrap()
+                    && *grid.get((x + side_length, y + side_length)).unwrap()
                 {
                     squares += 1;
                 }
@@ -37,27 +35,19 @@ pub fn part_two(input: &str) -> Option<u64> {
     })?;
 
     let mut squares = 0;
-    for side_length_x in 1..=grid.width() {
-        for side_length_y in 0..=grid.width() {
-            for x in side_length_y..=grid.width() - side_length_x {
-                for y in 0..=grid.height() - side_length_y {
-                    if x + side_length_x < side_length_y {
-                        continue;
-                    }
-
-                    if grid.get((x, y)).is_some_and(|v| *v)
-                        && grid
-                            .get((x + side_length_x, y + side_length_y))
-                            .is_some_and(|v| *v)
-                        && grid
-                            .get((x - side_length_y, y + side_length_x))
-                            .is_some_and(|v| *v)
-                        && grid
+    for side_length_x in 1..grid.width() {
+        for side_length_y in 0..grid.width() {
+            for x in side_length_y..grid.width() - side_length_x {
+                for y in 0..grid.height() - side_length_y - side_length_x {
+                    if *grid.get((x, y)).unwrap()
+                        && *grid.get((x + side_length_x, y + side_length_y)).unwrap()
+                        && *grid.get((x - side_length_y, y + side_length_x)).unwrap()
+                        && *grid
                             .get((
                                 x + side_length_x - side_length_y,
                                 y + side_length_y + side_length_x,
                             ))
-                            .is_some_and(|v| *v)
+                            .unwrap()
                     {
                         squares += 1;
                     }
