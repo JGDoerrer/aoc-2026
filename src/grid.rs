@@ -266,12 +266,12 @@ impl<T> Grid<T>
 where
     T: Eq,
 {
-    pub fn find(&self, value: T) -> impl Iterator<Item = (usize, usize)> + '_ {
+    pub fn find<'v: 's, 's>(&'s self, value: &'v T) -> impl Iterator<Item = (usize, usize)> + 's {
         self.data
             .iter()
             .enumerate()
-            .filter(move |(_, t)| **t == value)
-            .map(|(i, _)| (i / self.width, i % self.width))
+            .filter(move |(_, t)| *t == value)
+            .map(move |(i, _)| (i / self.width, i % self.width))
     }
 }
 
