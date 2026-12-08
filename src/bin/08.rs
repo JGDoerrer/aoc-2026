@@ -7,6 +7,7 @@ pub fn part_one(input: &str) -> Option<String> {
     let len: usize = lines.next()?.split_once(": ")?.1.parse().unwrap();
 
     let mut password = seed.to_string();
+    let start = start - 1;
 
     for i in 1.. {
         if password.len() >= start + len {
@@ -17,39 +18,24 @@ pub fn part_one(input: &str) -> Option<String> {
         password.extend(extend.chars());
     }
 
-    Some(password[(start - 1)..(start + len - 1)].to_string())
+    Some(password[start..(start + len)].to_string())
 }
 
-fn query(seed: &str, start: usize, len: usize) -> String {
-    let mut pw_len = seed.len();
-    let mut i = 0;
-    while pw_len < start {
-        i += 1;
-        pw_len += i;
-    }
-
-    if i < 100 {
-        let mut password = seed.to_string();
-
-        for i in 1.. {
-            if password.len() >= start + len {
-                break;
-            }
-
-            let extend: String = password[(i - 1)..(i * 2 - 1)].chars().rev().collect();
-            password.extend(extend.chars());
+fn get_char(seed: &str, mut index: usize) -> char {
+    while index >= seed.len() {
+        let mut pw_len = seed.len();
+        let mut i = 0;
+        while pw_len <= index {
+            i += 1;
+            pw_len += i;
         }
 
-        return password[(start)..(start + len)].to_string();
+        let offset = pw_len - index - 1;
+
+        index = i - 1 + offset;
     }
 
-    if pw_len < start + len {
-        todo!()
-    }
-
-    let offset = pw_len - start - len;
-
-    query(seed, i + offset, len).chars().rev().collect()
+    return seed.chars().nth(index).unwrap();
 }
 
 pub fn part_two(input: &str) -> Option<String> {
@@ -58,9 +44,9 @@ pub fn part_two(input: &str) -> Option<String> {
     let start: usize = lines.next()?.split_once(": ")?.1.parse().unwrap();
     let len: usize = lines.next()?.split_once(": ")?.1.parse().unwrap();
 
-    let start = start + 100_000_000_000_000;
+    let start = start + 100000000000000 - 1;
 
-    Some(query(seed, start, len))
+    Some((start..start + len).map(|i| get_char(seed, i)).collect())
 }
 
 #[cfg(test)]
