@@ -56,8 +56,15 @@ impl Cell {
         }
     }
 
-    fn possible_cells(up: Cell, down: Cell, left: Cell, right: Cell) -> impl Iterator<Item = Cell> {
+    fn possible_cells(
+        up: Cell,
+        down: Cell,
+        left: Cell,
+        right: Cell,
+        blocked_dir: Option<Direction>,
+    ) -> impl Iterator<Item = Cell> {
         let mut blocked = vec![];
+        blocked.extend(blocked_dir);
         let mut connections = vec![];
 
         if up.blocked_directions().contains(&Direction::Down) {
@@ -122,29 +129,7 @@ fn fill_grid(grid: &mut Grid<Cell>) -> Vec<(usize, usize)> {
                     _ => continue,
                 }
 
-                let up = if row == 0 {
-                    Cell::Obstacle
-                } else {
-                    grid[(row - 1, col)]
-                };
-                let down = if row == grid.height() - 1 {
-                    Cell::Obstacle
-                } else {
-                    grid[(row + 1, col)]
-                };
-                let left = if col == 0 {
-                    Cell::Obstacle
-                } else {
-                    grid[(row, col - 1)]
-                };
-                let right = if col == grid.width() - 1 {
-                    Cell::Obstacle
-                } else {
-                    grid[(row, col + 1)]
-                };
-
-                let possible_cells: Vec<Cell> =
-                    Cell::possible_cells(up, down, left, right).collect();
+                let possible_cells: Vec<Cell> = possible_cells(grid, (row, col), None).collect();
 
                 let new_cell = if possible_cells.len() == 1 {
                     Some(possible_cells[0])
@@ -219,6 +204,137 @@ fn loop_len(grid: &Grid<Cell>, pos: (usize, usize)) -> usize {
     }
 
     0
+}
+
+fn strand_ends(grid: &Grid<Cell>, pos: (usize, usize)) -> Option<[(usize, usize); 2]> {
+    let mut visited = HashSet::new();
+
+    let mut stack = Vec::new();
+
+    for dir in grid[pos].connected_directions() {
+        let next_pos = match dir {
+            Direction::Up => ((pos.0 - 1, pos.1), Direction::Down),
+            Direction::Down => ((pos.0 + 1, pos.1), Direction::Up),
+            Direction::Left => ((pos.0, pos.1 - 1), Direction::Right),
+            Direction::Right => ((pos.0, pos.1 + 1), Direction::Left),
+        };
+
+        stack.push(next_pos);
+    }
+    visited.insert(pos);
+
+    let mut ends_found = 0;
+    let mut ends = [(usize::MAX, usize::MAX); 2];
+
+    while let Some((pos, from)) = stack.pop() {
+        let cell = grid[pos];
+
+        if matches!(cell, Cell::Empty) {
+            ends[ends_found] = pos;
+            ends_found += 1;
+
+            if ends_found == 2 {
+                return Some(ends);
+            } else {
+                continue;
+            }
+        }
+
+        if !visited.insert(pos) {
+            return None;
+        }
+
+        for dir in cell.connected_directions() {
+            if *dir == from {
+                continue;
+            }
+            let next_pos = match dir {
+                Direction::Up => ((pos.0 - 1, pos.1), Direction::Down),
+                Direction::Down => ((pos.0 + 1, pos.1), Direction::Up),
+                Direction::Left => ((pos.0, pos.1 - 1), Direction::Right),
+                Direction::Right => ((pos.0, pos.1 + 1), Direction::Left),
+            };
+
+            stack.push(next_pos);
+        }
+    }
+
+    None
+}
+
+fn strand(grid: &Grid<Cell>, pos: (usize, usize)) -> HashSet<(usize, usize)> {
+    let mut visited = HashSet::new();
+
+    let mut stack = Vec::new();
+
+    for dir in grid[pos].connected_directions() {
+        let next_pos = match dir {
+            Direction::Up => ((pos.0 - 1, pos.1), Direction::Down),
+            Direction::Down => ((pos.0 + 1, pos.1), Direction::Up),
+            Direction::Left => ((pos.0, pos.1 - 1), Direction::Right),
+            Direction::Right => ((pos.0, pos.1 + 1), Direction::Left),
+        };
+
+        stack.push(next_pos);
+    }
+    visited.insert(pos);
+
+    while let Some((pos, from)) = stack.pop() {
+        let cell = grid[pos];
+
+        if matches!(cell, Cell::Empty) {
+            continue;
+        }
+
+        if !visited.insert(pos) {
+            return visited;
+        }
+
+        for dir in cell.connected_directions() {
+            if *dir == from {
+                continue;
+            }
+            let next_pos = match dir {
+                Direction::Up => ((pos.0 - 1, pos.1), Direction::Down),
+                Direction::Down => ((pos.0 + 1, pos.1), Direction::Up),
+                Direction::Left => ((pos.0, pos.1 - 1), Direction::Right),
+                Direction::Right => ((pos.0, pos.1 + 1), Direction::Left),
+            };
+
+            stack.push(next_pos);
+        }
+    }
+
+    visited
+}
+
+fn possible_cells(
+    grid: &Grid<Cell>,
+    (row, col): (usize, usize),
+    blocked_dir: Option<Direction>,
+) -> impl Iterator<Item = Cell> {
+    let up = if row == 0 {
+        Cell::Obstacle
+    } else {
+        grid[(row - 1, col)]
+    };
+    let down = if row == grid.height() - 1 {
+        Cell::Obstacle
+    } else {
+        grid[(row + 1, col)]
+    };
+    let left = if col == 0 {
+        Cell::Obstacle
+    } else {
+        grid[(row, col - 1)]
+    };
+    let right = if col == grid.width() - 1 {
+        Cell::Obstacle
+    } else {
+        grid[(row, col + 1)]
+    };
+
+    Cell::possible_cells(up, down, left, right, blocked_dir)
 }
 
 pub fn part_one(input: &str) -> Option<u64> {
@@ -384,19 +500,6 @@ pub fn part_two(input: &str) -> Option<u64> {
 
     fill_grid(&mut grid);
 
-    grid.print(|c| match c {
-        Cell::Obstacle => '#',
-        Cell::Empty => '.',
-        Cell::Vertical => '|',
-        Cell::Horizontal => '-',
-        Cell::DownRight => 'F',
-        Cell::DownLeft => '7',
-        Cell::UpRight => 'L',
-        Cell::UpLeft => 'J',
-    });
-    println!();
-    todo!();
-
     let mut stack = vec![(grid, 0, 0)];
 
     'grid: while let Some((grid, cell_index, grid_index)) = stack.last_mut() {
@@ -405,28 +508,7 @@ pub fn part_two(input: &str) -> Option<u64> {
             continue;
         };
 
-        let up = if row == 0 {
-            Cell::Obstacle
-        } else {
-            grid[(row - 1, col)]
-        };
-        let down = if row == grid.height() - 1 {
-            Cell::Obstacle
-        } else {
-            grid[(row + 1, col)]
-        };
-        let left = if col == 0 {
-            Cell::Obstacle
-        } else {
-            grid[(row, col - 1)]
-        };
-        let right = if col == grid.width() - 1 {
-            Cell::Obstacle
-        } else {
-            grid[(row, col + 1)]
-        };
-
-        let Some(cell) = Cell::possible_cells(up, down, left, right)
+        let Some(cell) = possible_cells(grid, (row, col), None)
             .skip(*cell_index)
             .next()
         else {
@@ -437,6 +519,88 @@ pub fn part_two(input: &str) -> Option<u64> {
 
         let mut grid = grid.clone();
         grid[(row, col)] = cell;
+
+        let mut visited = HashSet::new();
+
+        for row in 0..grid.height() {
+            for col in 0..grid.width() {
+                if visited.contains(&(row, col)) {
+                    continue;
+                }
+
+                let strand = strand(&grid, (row, col));
+                visited.extend(strand);
+
+                let Some(ends) = strand_ends(&grid, (row, col)) else {
+                    continue;
+                };
+
+                if ends[0].0 == ends[1].0 + 1 && ends[0].1 == ends[1].1 {
+                    let cells: Vec<_> =
+                        possible_cells(&grid, ends[0], Some(Direction::Up)).collect();
+                    if cells.len() == 1 {
+                        grid[ends[0]] = cells[0];
+                    }
+                    let cells: Vec<_> =
+                        possible_cells(&grid, ends[1], Some(Direction::Down)).collect();
+                    if cells.len() == 1 {
+                        grid[ends[1]] = cells[0];
+                    }
+                }
+
+                if ends[0].0 + 1 == ends[1].0 && ends[0].1 == ends[1].1 {
+                    let cells: Vec<_> =
+                        possible_cells(&grid, ends[0], Some(Direction::Down)).collect();
+                    if cells.len() == 1 {
+                        grid[ends[0]] = cells[0];
+                    }
+                    let cells: Vec<_> =
+                        possible_cells(&grid, ends[1], Some(Direction::Up)).collect();
+                    if cells.len() == 1 {
+                        grid[ends[1]] = cells[0];
+                    }
+                }
+
+                if ends[0].1 == ends[1].1 + 1 && ends[0].0 == ends[1].0 {
+                    let cells: Vec<_> =
+                        possible_cells(&grid, ends[0], Some(Direction::Left)).collect();
+                    if cells.len() == 1 {
+                        grid[ends[0]] = cells[0];
+                    }
+                    let cells: Vec<_> =
+                        possible_cells(&grid, ends[1], Some(Direction::Right)).collect();
+                    if cells.len() == 1 {
+                        grid[ends[1]] = cells[0];
+                    }
+                }
+
+                if ends[0].1 + 1 == ends[1].1 && ends[0].0 == ends[1].0 {
+                    let cells: Vec<_> =
+                        possible_cells(&grid, ends[0], Some(Direction::Right)).collect();
+                    if cells.len() == 1 {
+                        grid[ends[0]] = cells[0];
+                    }
+                    let cells: Vec<_> =
+                        possible_cells(&grid, ends[1], Some(Direction::Left)).collect();
+                    if cells.len() == 1 {
+                        grid[ends[1]] = cells[0];
+                    }
+                }
+            }
+        }
+
+        grid.print(|c| match c {
+            Cell::Obstacle => '#',
+            Cell::Empty => '.',
+            Cell::Vertical => '|',
+            Cell::Horizontal => '-',
+            Cell::DownRight => 'F',
+            Cell::DownLeft => '7',
+            Cell::UpRight => 'L',
+            Cell::UpLeft => 'J',
+        });
+        println!();
+
         let new_cells = fill_grid(&mut grid);
 
         for cell in new_cells {
@@ -453,45 +617,11 @@ pub fn part_two(input: &str) -> Option<u64> {
         }
 
         for (row, col) in grid.find(&Cell::Empty) {
-            let up = if row == 0 {
-                Cell::Obstacle
-            } else {
-                grid[(row - 1, col)]
-            };
-            let down = if row == grid.height() - 1 {
-                Cell::Obstacle
-            } else {
-                grid[(row + 1, col)]
-            };
-            let left = if col == 0 {
-                Cell::Obstacle
-            } else {
-                grid[(row, col - 1)]
-            };
-            let right = if col == grid.width() - 1 {
-                Cell::Obstacle
-            } else {
-                grid[(row, col + 1)]
-            };
-
-            if Cell::possible_cells(up, down, left, right).count() == 0 {
-                *cell_index = 0;
-                *grid_index += 1;
+            if possible_cells(&grid, (row, col), None).count() == 0 {
+                *cell_index += 1;
                 continue 'grid;
             }
         }
-
-        grid.print(|c| match c {
-            Cell::Obstacle => '#',
-            Cell::Empty => '.',
-            Cell::Vertical => '|',
-            Cell::Horizontal => '-',
-            Cell::DownRight => 'F',
-            Cell::DownLeft => '7',
-            Cell::UpRight => 'L',
-            Cell::UpLeft => 'J',
-        });
-        println!();
 
         stack.push((grid, 0, 0));
         dbg!(stack.len());
