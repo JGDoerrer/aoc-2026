@@ -141,17 +141,6 @@ fn fill_grid(grid: &mut Grid<Cell>) -> Vec<(usize, usize)> {
                     grid[(row, col)] = new;
                     changed = true;
 
-                    // grid.print(|c| match c {
-                    //     Cell::Obstruction => '#',
-                    //     Cell::Empty => '.',
-                    //     Cell::Vertical => '|',
-                    //     Cell::Horizontal => '-',
-                    //     Cell::DownRight => 'F',
-                    //     Cell::DownLeft => '7',
-                    //     Cell::UpRight => 'L',
-                    //     Cell::UpLeft => 'J',
-                    // });
-                    // println!()
                     positions.push((row, col));
                 }
             }
@@ -206,7 +195,10 @@ fn loop_len(grid: &Grid<Cell>, pos: (usize, usize)) -> usize {
     0
 }
 
-fn strand_ends(grid: &Grid<Cell>, pos: (usize, usize)) -> Option<[(usize, usize); 2]> {
+fn strand_ends(
+    grid: &Grid<Cell>,
+    pos: (usize, usize),
+) -> (HashSet<(usize, usize)>, Option<[(usize, usize); 2]>) {
     let mut visited = HashSet::new();
 
     let mut stack = Vec::new();
@@ -234,14 +226,14 @@ fn strand_ends(grid: &Grid<Cell>, pos: (usize, usize)) -> Option<[(usize, usize)
             ends_found += 1;
 
             if ends_found == 2 {
-                return Some(ends);
+                return (visited, Some(ends));
             } else {
                 continue;
             }
         }
 
         if !visited.insert(pos) {
-            return None;
+            return (visited, None);
         }
 
         for dir in cell.connected_directions() {
@@ -259,53 +251,7 @@ fn strand_ends(grid: &Grid<Cell>, pos: (usize, usize)) -> Option<[(usize, usize)
         }
     }
 
-    None
-}
-
-fn strand(grid: &Grid<Cell>, pos: (usize, usize)) -> HashSet<(usize, usize)> {
-    let mut visited = HashSet::new();
-
-    let mut stack = Vec::new();
-
-    for dir in grid[pos].connected_directions() {
-        let next_pos = match dir {
-            Direction::Up => ((pos.0 - 1, pos.1), Direction::Down),
-            Direction::Down => ((pos.0 + 1, pos.1), Direction::Up),
-            Direction::Left => ((pos.0, pos.1 - 1), Direction::Right),
-            Direction::Right => ((pos.0, pos.1 + 1), Direction::Left),
-        };
-
-        stack.push(next_pos);
-    }
-    visited.insert(pos);
-
-    while let Some((pos, from)) = stack.pop() {
-        let cell = grid[pos];
-
-        if matches!(cell, Cell::Empty) {
-            continue;
-        }
-
-        if !visited.insert(pos) {
-            return visited;
-        }
-
-        for dir in cell.connected_directions() {
-            if *dir == from {
-                continue;
-            }
-            let next_pos = match dir {
-                Direction::Up => ((pos.0 - 1, pos.1), Direction::Down),
-                Direction::Down => ((pos.0 + 1, pos.1), Direction::Up),
-                Direction::Left => ((pos.0, pos.1 - 1), Direction::Right),
-                Direction::Right => ((pos.0, pos.1 + 1), Direction::Left),
-            };
-
-            stack.push(next_pos);
-        }
-    }
-
-    visited
+    (visited, None)
 }
 
 fn possible_cells(
@@ -350,126 +296,7 @@ pub fn part_one(input: &str) -> Option<u64> {
         _ => unreachable!(),
     })?;
 
-    let mut changed = true;
-    while changed {
-        changed = false;
-
-        for row in 0..grid.height() {
-            for col in 0..grid.width() {
-                let cell = grid[(row, col)];
-
-                match cell {
-                    Cell::Empty => {}
-                    _ => continue,
-                }
-
-                let up_blocked = if row == 0 {
-                    true
-                } else {
-                    matches!(
-                        grid[(row - 1, col)],
-                        Cell::Obstacle | Cell::Horizontal | Cell::UpLeft | Cell::UpRight
-                    )
-                };
-
-                let down_blocked = if row == grid.height() - 1 {
-                    true
-                } else {
-                    matches!(
-                        grid[(row + 1, col)],
-                        Cell::Obstacle | Cell::Horizontal | Cell::DownRight | Cell::DownLeft
-                    )
-                };
-
-                let left_blocked = if col == 0 {
-                    true
-                } else {
-                    matches!(
-                        grid[(row, col - 1)],
-                        Cell::Obstacle | Cell::Vertical | Cell::UpLeft | Cell::DownLeft
-                    )
-                };
-
-                let right_blocked = if col == grid.width() - 1 {
-                    true
-                } else {
-                    matches!(
-                        grid[(row, col + 1)],
-                        Cell::Obstacle | Cell::Vertical | Cell::UpRight | Cell::DownRight
-                    )
-                };
-
-                let needs_up = if row == 0 {
-                    false
-                } else {
-                    matches!(
-                        grid[(row - 1, col)],
-                        Cell::Vertical | Cell::DownLeft | Cell::DownRight
-                    )
-                };
-
-                let needs_down = if row == grid.height() - 1 {
-                    false
-                } else {
-                    matches!(
-                        grid[(row + 1, col)],
-                        Cell::Vertical | Cell::UpLeft | Cell::UpRight
-                    )
-                };
-
-                let needs_left = if col == 0 {
-                    false
-                } else {
-                    matches!(
-                        grid[(row, col - 1)],
-                        Cell::Horizontal | Cell::UpRight | Cell::DownRight
-                    )
-                };
-
-                let needs_right = if col == grid.width() - 1 {
-                    false
-                } else {
-                    matches!(
-                        grid[(row, col + 1)],
-                        Cell::Horizontal | Cell::UpLeft | Cell::DownLeft
-                    )
-                };
-
-                let new_cell = if up_blocked && down_blocked {
-                    Some(Cell::Horizontal)
-                } else if up_blocked && left_blocked {
-                    Some(Cell::DownRight)
-                } else if up_blocked && right_blocked {
-                    Some(Cell::DownLeft)
-                } else if left_blocked && right_blocked {
-                    Some(Cell::Vertical)
-                } else if left_blocked && down_blocked {
-                    Some(Cell::UpRight)
-                } else if right_blocked && down_blocked {
-                    Some(Cell::UpLeft)
-                } else if needs_up && needs_down {
-                    Some(Cell::Vertical)
-                } else if needs_up && needs_left {
-                    Some(Cell::UpLeft)
-                } else if needs_up && needs_right {
-                    Some(Cell::UpRight)
-                } else if needs_left && needs_right {
-                    Some(Cell::Horizontal)
-                } else if needs_left && needs_down {
-                    Some(Cell::DownLeft)
-                } else if needs_right && needs_down {
-                    Some(Cell::DownRight)
-                } else {
-                    None
-                };
-
-                if let Some(new) = new_cell {
-                    grid[(row, col)] = new;
-                    changed = true;
-                }
-            }
-        }
-    }
+    fill_grid(&mut grid);
 
     Some(grid.position_values().map(|((row, col), cell)| match cell {
         Cell::Obstacle => 0,
@@ -480,7 +307,7 @@ pub fn part_one(input: &str) -> Option<u64> {
         Cell::DownLeft => 7,
         Cell::UpRight => 11,
         Cell::UpLeft => 13,
-    } * (row as u64+1 + col as u64 * 1000)).sum())
+    } * (row as u64 + col as u64 * 1000 + 1)).sum())
 }
 
 pub fn part_two(input: &str) -> Option<u64> {
@@ -528,10 +355,10 @@ pub fn part_two(input: &str) -> Option<u64> {
                     continue;
                 }
 
-                let strand = strand(&grid, (row, col));
+                let (strand, ends) = strand_ends(&grid, (row, col));
                 visited.extend(strand);
 
-                let Some(ends) = strand_ends(&grid, (row, col)) else {
+                let Some(ends) = ends else {
                     continue;
                 };
 
@@ -589,18 +416,6 @@ pub fn part_two(input: &str) -> Option<u64> {
             }
         }
 
-        grid.print(|c| match c {
-            Cell::Obstacle => '#',
-            Cell::Empty => '.',
-            Cell::Vertical => '|',
-            Cell::Horizontal => '-',
-            Cell::DownRight => 'F',
-            Cell::DownLeft => '7',
-            Cell::UpRight => 'L',
-            Cell::UpLeft => 'J',
-        });
-        println!();
-
         let new_cells = fill_grid(&mut grid);
 
         for cell in new_cells {
@@ -624,21 +439,9 @@ pub fn part_two(input: &str) -> Option<u64> {
         }
 
         stack.push((grid, 0, 0));
-        dbg!(stack.len());
     }
 
     let grid = stack.into_iter().last().unwrap().0;
-
-    grid.print(|c| match c {
-        Cell::Obstacle => '#',
-        Cell::Empty => '.',
-        Cell::Vertical => '|',
-        Cell::Horizontal => '-',
-        Cell::DownRight => 'F',
-        Cell::DownLeft => '7',
-        Cell::UpRight => 'L',
-        Cell::UpLeft => 'J',
-    });
 
     Some(grid.position_values().map(|((row, col), cell)| match cell {
         Cell::Obstacle => 0,
